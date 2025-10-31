@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>通貨換算（JPY ⇄ KRW / SGD）</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#4f46e5; --muted:#94a3b8; --glass:rgba(255,255,255,0.03);
+      --success:#10b981; --danger:#ef4444; --radius:12px;
+      font-family: "Noto Sans JP", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#061021 0%, #071224 100%);color:#e6eef8}
+    .wrap{max-width:880px;margin:40px auto;padding:28px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border-radius:16px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;gap:16px}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:4px 0 18px;color:var(--muted);font-size:13px}
+
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:20px}
+    .card{background:var(--card);padding:18px;border-radius:var(--radius);}
+
+    label.small{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+    select,input[type=number]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit;font-size:14px}
+    .controls{display:flex;gap:10px;align-items:center}
+    button.btn{background:linear-gradient(90deg,var(--accent),#7c3aed);border:none;color:white;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+
+    .result{font-size:20px;font-weight:700;margin-top:12px}
+    .meta{font-size:12px;color:var(--muted);margin-top:6px}
+
+    .right-panel{display:flex;flex-direction:column;gap:12px}
+    .rate-box{padding:12px;border-radius:10px;background:rgba(255,255,255,0.02);}
+    .rate{font-size:18px;font-weight:600}
+    .small-muted{font-size:12px;color:var(--muted)}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+
+    @media (max-width:900px){.grid{grid-template-columns:1fr;}.right-panel{order:2}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="24" height="24" rx="6" fill="#111827"/><path d="M6 8h12M6 12h12M6 16h8" stroke="#88ccff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <h1>通貨換算ツール — JPY ⇄ KRW / SGD</h1>
+        <p class="lead">最新の為替レートを外部APIから取得して換算します。モードを選んで金額を入力し、「換算する」を押してください。</p>
+      </div>
+    </header>
+
+    <div class="grid" style="margin-top:18px">
+      <div class="card">
+        <div>
+          <label class="small">モード</label>
+          <select id="mode">
+            <option value="JPY_KRW">円 → ウォン (JPY → KRW)</option>
+            <option value="JPY_SGD">円 → シンガポールドル (JPY → SGD)</option>
+            <option value="KRW_JPY">ウォン → 円 (KRW → JPY)</option>
+            <option value="SGD_JPY">シンガポールドル → 円 (SGD → JPY)</option>
+          </select>
+        </div>
+
+        <div style="margin-top:12px">
+          <label class="small">金額</label>
+          <input id="amount" type="number" step="any" min="0" placeholder="換算したい金額を入力" />
+        </div>
+
+        <div style="margin-top:14px" class="controls">
+          <button class="btn" id="convert">換算する</button>
+          <button class="ghost" id="clear">クリア</button>
+          <button class="ghost" id="swap">モードを反転</button>
+        </div>
+
+        <div class="result" id="result">結果： —</div>
+        <div class="meta" id="meta">為替レート/取得時刻・エラー等はここに表示されます。</div>
+      </div>
+
+      <div class="right-panel">
+        <div class="rate-box card">
+          <div class="small-muted">現在の為替 (例)</div>
+          <div class="rate" id="rateExample">—</div>
+          <div class="small-muted" id="timeInfo">—</div>
+        </div>
+
+        <div class="rate-box card">
+          <div class="small-muted">操作ガイド</div>
+          <ul style="margin:8px 0 0 18px;color:var(--muted)">
+            <li>モード選択 → 金額入力 → 『換算する』</li>
+            <li>『モードを反転』で逆方向へ簡単切替</li>
+            <li>ネットワークエラーが出たらページをリロードしてください</li>
+          </ul>
+        </div>
+
+        <div class="rate-box card">
+          <div class="small-muted">注意</div>
+          <div class="small-muted">このサンプルはクライアント側でAPIキーを使用します。実運用ではサーバー経由でキーを保護してください。</div>
+        </div>
+      </div>
+    </div>
+
+    <footer>API: exchangerate-api (サンプル)。APIキーは組み込まれています。</footer>
+  </div>
+
+  <script>
+    // ======= 設定 =======
+    const API_KEY = '31c68f215db6d6ed47f1e596'; // あなたが指定したAPIキー
+    const API_ROOT = 'https://v6.exchangerate-api.com/v6/';
+
+    const modeEl = document.getElementById('mode');
+    const amountEl = document.getElementById('amount');
+    const convertBtn = document.getElementById('convert');
+    const clearBtn = document.getElementById('clear');
+    const swapBtn = document.getElementById('swap');
+    const resultEl = document.getElementById('result');
+    const metaEl = document.getElementById('meta');
+    const rateExampleEl = document.getElementById('rateExample');
+    const timeInfoEl = document.getElementById('timeInfo');
+
+    function parseMode(mode){
+      const [base, target] = mode.split('_');
+      return {base, target};
+    }
+
+    function fmt(n){
+      if (!isFinite(n)) return '—';
+      // 0.01未満は小数6桁まで、1以上は小数2桁
+      if (Math.abs(n) < 0.01) return n.toFixed(6);
+      if (Math.abs(n) < 1) return n.toFixed(4);
+      return n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+    }
+
+    async function getRate(base){
+      const url = `${API_ROOT}${API_KEY}/latest/${base}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('ネットワークエラー: ' + res.status);
+      const data = await res.json();
+      if (data.result && data.result === 'error'){
+        throw new Error(data['error-type'] || 'APIエラー');
+      }
+      // API仕様: conversion_rates オブジェクト
+      return {rates: data.conversion_rates, time_last_update_utc: data.time_last_update_utc || data.time_last_update_unix};
+    }
+
+    convertBtn.addEventListener('click', async ()=>{
+      const mode = modeEl.value;
+      const amount = parseFloat(amountEl.value);
+      if (isNaN(amount) || amount < 0){
+        alert('有効な金額を入力してください');
+        return;
+      }
+
+      resultEl.textContent = '計算中...';
+      metaEl.textContent = '';
+
+      const {base, target} = parseMode(mode);
+
+      try{
+        const {rates, time_last_update_utc} = await getRate(base);
+        if (!rates[target]) throw new Error('指定通貨のレートが見つかりません: ' + target);
+        const rate = Number(rates[target]);
+        const converted = amount * rate;
+
+        resultEl.textContent = `結果： ${fmt(amount)} ${base} = ${fmt(converted)} ${target}`;
+        rateExampleEl.textContent = `1 ${base} = ${fmt(rate)} ${target}`;
+        timeInfoEl.textContent = `最終更新: ${time_last_update_utc}`;
+        metaEl.textContent = `取得元: ${API_ROOT}...  レートは1${base}あたりの${target}です`;
+
+      }catch(err){
+        resultEl.textContent = 'エラーが発生しました';
+        metaEl.textContent = err.message;
+        rateExampleEl.textContent = '—';
+        timeInfoEl.textContent = '—';
+        console.error(err);
+      }
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      amountEl.value = '';
+      resultEl.textContent = '結果： —';
+      metaEl.textContent = '為替レート/取得時刻・エラー等はここに表示されます。';
+      rateExampleEl.textContent = '—';
+      timeInfoEl.textContent = '—';
+    });
+
+    swapBtn.addEventListener('click', ()=>{
+      const m = modeEl.value;
+      const map = { 'JPY_KRW':'KRW_JPY', 'JPY_SGD':'SGD_JPY', 'KRW_JPY':'JPY_KRW', 'SGD_JPY':'JPY_SGD' };
+      modeEl.value = map[m] || m;
+    });
+
+    // Enterキーで換算
+    amountEl.addEventListener('keydown', (e)=>{ if (e.key === 'Enter') convertBtn.click(); });
+
+  </script>
+</body>
+</html>
